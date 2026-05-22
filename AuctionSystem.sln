@@ -1,0 +1,41 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{96EEA283-522A-4C42-B56D-6A712AB8F878}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuctionSystem.Domain", "src\AuctionSystem.Domain\AuctionSystem.Domain.csproj", "{683158F0-6C0F-498B-9427-8EF357782738}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuctionSystem.Api", "src\AuctionSystem.Api\AuctionSystem.Api.csproj", "{21DADDA6-E5B9-4C2E-976C-A5930252FCF5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuctionSystem.Web", "src\AuctionSystem.Web\AuctionSystem.Web.csproj", "{ECD853BC-3D27-4714-B2EC-26BD3D1712A3}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{683158F0-6C0F-498B-9427-8EF357782738}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{683158F0-6C0F-498B-9427-8EF357782738}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{683158F0-6C0F-498B-9427-8EF357782738}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{683158F0-6C0F-498B-9427-8EF357782738}.Release|Any CPU.Build.0 = Release|Any CPU
+		{21DADDA6-E5B9-4C2E-976C-A5930252FCF5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{21DADDA6-E5B9-4C2E-976C-A5930252FCF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{21DADDA6-E5B9-4C2E-976C-A5930252FCF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{21DADDA6-E5B9-4C2E-976C-A5930252FCF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ECD853BC-3D27-4714-B2EC-26BD3D1712A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ECD853BC-3D27-4714-B2EC-26BD3D1712A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ECD853BC-3D27-4714-B2EC-26BD3D1712A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ECD853BC-3D27-4714-B2EC-26BD3D1712A3}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{683158F0-6C0F-498B-9427-8EF357782738} = {96EEA283-522A-4C42-B56D-6A712AB8F878}
+		{21DADDA6-E5B9-4C2E-976C-A5930252FCF5} = {96EEA283-522A-4C42-B56D-6A712AB8F878}
+		{ECD853BC-3D27-4714-B2EC-26BD3D1712A3} = {96EEA283-522A-4C42-B56D-6A712AB8F878}
+	EndGlobalSection
+EndGlobal
