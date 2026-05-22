@@ -1,0 +1,193 @@
+@page "/settlements/invoices"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+@inject SettlementService SettlementSvc
+@inject AuctionService AuctionSvc
+
+<PageTitle>Payment & Settlement - Invoices</PageTitle>
+<h3>Invoices & Settlements</h3>
+
+<div class="row mb-3">
+    <div class="col-md-3">
+        <label class="form-label">Broker</label>
+        <select class="form-select" @bind="_selectedBrokerId" @bind:after="LoadInvoices">
+            <option value="0">Select broker...</option>
+            @foreach (var b in _brokers)
+            {
+                <option value="@b.Id">@b.CompanyName</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Auction</label>
+        <select class="form-select" @bind="_selectedAuctionId">
+            <option value="0">Select auction...</option>
+            @foreach (var a in _auctions)
+            {
+                <option value="@a.Id">@a.Title</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <button class="btn btn-primary" @onclick="GenerateInvoice" disabled="@(_selectedBrokerId == 0 || _selectedAuctionId == 0)">Generate Invoice</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_message))
+{
+    <div class="alert alert-info">@_message</div>
+}
+
+@if (_invoices.Any())
+{
+    <h5>Invoices</h5>
+    <table class="table table-striped">
+        <thead>
+            <tr><th>Invoice #</th><th>Auction</th><th>SubTotal</th><th>Commission</th><th>Tax</th><th>Total</th><th>Status</th><th>Due</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var inv in _invoices)
+            {
+                <tr>
+                    <td>@inv.InvoiceNumber</td>
+                    <td>@inv.Auction.Title</td>
+                    <td>@inv.SubTotal.ToString("N2")</td>
+                    <td>@inv.Commission.ToString("N2")</td>
+                    <td>@inv.Tax.ToString("N2")</td>
+                    <td><strong>@inv.TotalAmount.ToString("N2")</strong></td>
+                    <td><span class="badge bg-@(inv.Status == InvoiceStatus.Paid ? "success" : "warning")">@inv.Status</span></td>
+                    <td>@inv.DueDate.ToString("yyyy-MM-dd")</td>
+                    <td>
+                        @if (inv.Status != InvoiceStatus.Paid)
+                        {
+                            <button class="btn btn-sm btn-success" @onclick="() => MarkPaid(inv.Id)">Mark Paid</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @foreach (var inv in _invoices.Where(i => i.Lines.Any()))
+    {
+        <div class="card mb-2">
+            <div class="card-header">@inv.InvoiceNumber - Line Items</div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in inv.Lines)
+                        {
+                            <tr>
+                                <td>@line.Description</td>
+                                <td>@line.Quantity</td>
+                                <td>@line.UnitPrice.ToString("N2")</td>
+                                <td>@line.LineTotal.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<h5 class="mt-4">Generate Seller Settlements</h5>
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Auction</label>
+        <select class="form-select" @bind="_settlementAuctionId" @bind:after="LoadSoldLots">
+            <option value="0">Select auction...</option>
+            @foreach (var a in _auctions)
+            {
+                <option value="@a.Id">@a.Title</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_soldLots.Any())
+{
+    <table class="table table-sm">
+        <thead><tr><th>Lot</th><th>Hammer Price</th><th>Seller</th><th>Settlement</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var lot in _soldLots)
+            {
+                <tr>
+                    <td>#@lot.LotNumber - @lot.Description</td>
+                    <td>@lot.HammerPrice?.ToString("N2")</td>
+                    <td>@lot.Seller.Name</td>
+                    <td>
+                        @if (lot.Settlement != null)
+                        {
+                            <span class="badge bg-success">@lot.Settlement.Status</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">None</span>
+                        }
+                    </td>
+                    <td>
+                        @if (lot.Settlement == null)
+                        {
+                            <button class="btn btn-sm btn-primary" @onclick="() => CreateSettlement(lot.Id)">Create Settlement</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Broker> _brokers = new();
+    private List<AuctionSystem.Domain.Entities.Auction> _auctions = new();
+    private List<AuctionSystem.Domain.Entities.Invoice> _invoices = new();
+    private List<AuctionSystem.Domain.Entities.Lot> _soldLots = new();
+    private int _selectedBrokerId, _selectedAuctionId, _settlementAuctionId;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _brokers = await Db.Brokers.ToListAsync();
+        _auctions = await Db.Auctions.ToListAsync();
+    }
+
+    private async Task LoadInvoices()
+    {
+        if (_selectedBrokerId > 0)
+            _invoices = await SettlementSvc.GetInvoicesByBrokerAsync(_selectedBrokerId);
+    }
+
+    private async Task GenerateInvoice()
+    {
+        var invoice = await SettlementSvc.GenerateInvoiceAsync(_selectedAuctionId, _selectedBrokerId);
+        _message = invoice != null ? $"Invoice {invoice.InvoiceNumber} generated" : "No won lots found for this combination";
+        await LoadInvoices();
+    }
+
+    private async Task MarkPaid(int invoiceId)
+    {
+        await SettlementSvc.MarkInvoicePaidAsync(invoiceId);
+        await LoadInvoices();
+    }
+
+    private async Task LoadSoldLots()
+    {
+        if (_settlementAuctionId > 0)
+            _soldLots = await Db.Lots
+                .Where(l => l.AuctionId == _settlementAuctionId && l.Status == LotStatus.Sold)
+                .Include(l => l.Seller).Include(l => l.Settlement)
+                .ToListAsync();
+    }
+
+    private async Task CreateSettlement(int lotId)
+    {
+        await SettlementSvc.CreateSettlementAsync(lotId);
+        await LoadSoldLots();
+    }
+}

@@ -1,0 +1,128 @@
+@page "/broker/bidding"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+@inject AuctionService AuctionSvc
+@inject BidService BidSvc
+
+<PageTitle>Broker - Bidding</PageTitle>
+<h3>Bidding</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Select Broker</label>
+        <select class="form-select" @bind="_selectedBrokerId" @bind:after="LoadBids">
+            <option value="0">Select broker...</option>
+            @foreach (var b in _brokers)
+            {
+                <option value="@b.Id">@b.CompanyName (@b.BrokerNumber)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Active Auction</label>
+        <select class="form-select" @bind="_selectedAuctionId" @bind:after="LoadLots">
+            <option value="0">Select auction...</option>
+            @foreach (var a in _activeAuctions)
+            {
+                <option value="@a.Id">@a.Title</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_lots.Any())
+{
+    <h5>Available Lots</h5>
+    <table class="table table-striped">
+        <thead>
+            <tr><th>#</th><th>Description</th><th>Qty</th><th>Starting Price</th><th>Current High</th><th>Status</th><th>Bid</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var lot in _lots)
+            {
+                var highBid = lot.Bids.OrderByDescending(b => b.Amount).FirstOrDefault();
+                <tr>
+                    <td>@lot.LotNumber</td>
+                    <td>@lot.Description</td>
+                    <td>@lot.Quantity @lot.Unit</td>
+                    <td>@lot.StartingPrice.ToString("N2")</td>
+                    <td>@(highBid?.Amount.ToString("N2") ?? "-")</td>
+                    <td><span class="badge bg-@(lot.Status == LotStatus.Sold ? "success" : "info")">@lot.Status</span></td>
+                    <td>
+                        @if (lot.Status != LotStatus.Sold && _selectedBrokerId > 0)
+                        {
+                            <div class="input-group input-group-sm" style="max-width:200px">
+                                <input type="number" class="form-control" @bind="_bidAmounts[lot.Id]" placeholder="Amount" />
+                                <button class="btn btn-success" @onclick="() => PlaceBid(lot.Id)">Bid</button>
+                            </div>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_selectedBrokerId > 0 && _bids.Any())
+{
+    <h5 class="mt-4">Bid History</h5>
+    <table class="table table-sm">
+        <thead><tr><th>Lot</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead>
+        <tbody>
+            @foreach (var bid in _bids.Take(20))
+            {
+                <tr>
+                    <td>@bid.Lot.Description</td>
+                    <td>@bid.Amount.ToString("N2")</td>
+                    <td><span class="badge bg-@(bid.Status == BidStatus.Won ? "success" : bid.Status == BidStatus.Winning ? "info" : "secondary")">@bid.Status</span></td>
+                    <td>@bid.PlacedAt.ToString("HH:mm:ss")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Broker> _brokers = new();
+    private List<AuctionSystem.Domain.Entities.Auction> _activeAuctions = new();
+    private List<AuctionSystem.Domain.Entities.Lot> _lots = new();
+    private List<AuctionSystem.Domain.Entities.Bid> _bids = new();
+    private Dictionary<int, decimal> _bidAmounts = new();
+    private int _selectedBrokerId, _selectedAuctionId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _brokers = await Db.Brokers.ToListAsync();
+        _activeAuctions = await Db.Auctions
+            .Where(a => a.Status == AuctionStatus.InProgress || a.Status == AuctionStatus.Scheduled)
+            .ToListAsync();
+    }
+
+    private async Task LoadLots()
+    {
+        if (_selectedAuctionId > 0)
+        {
+            _lots = await AuctionSvc.GetLotsByAuctionAsync(_selectedAuctionId);
+            foreach (var lot in _lots)
+                _bidAmounts.TryAdd(lot.Id, lot.StartingPrice);
+        }
+    }
+
+    private async Task LoadBids()
+    {
+        if (_selectedBrokerId > 0)
+            _bids = await BidSvc.GetBidsByBrokerAsync(_selectedBrokerId);
+    }
+
+    private async Task PlaceBid(int lotId)
+    {
+        if (_selectedBrokerId == 0 || !_bidAmounts.ContainsKey(lotId)) return;
+        await BidSvc.PlaceBidAsync(lotId, _selectedBrokerId, _bidAmounts[lotId]);
+        await LoadLots();
+        await LoadBids();
+    }
+}

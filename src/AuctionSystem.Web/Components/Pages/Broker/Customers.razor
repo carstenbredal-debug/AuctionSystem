@@ -1,0 +1,106 @@
+@page "/broker/customers"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+
+<PageTitle>Broker - Customer Management</PageTitle>
+<h3>Customer Management</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Select Broker</label>
+        <select class="form-select" @bind="_selectedBrokerId" @bind:after="LoadBuyers">
+            <option value="0">Select broker...</option>
+            @foreach (var b in _brokers)
+            {
+                <option value="@b.Id">@b.CompanyName</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_selectedBrokerId > 0)
+{
+    <button class="btn btn-primary btn-sm mb-3" @onclick="() => _showAdd = !_showAdd">+ Add Customer</button>
+
+    @if (_showAdd)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-md-2">
+                        <label class="form-label">Number</label>
+                        <input class="form-control" @bind="_newNumber" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Name</label>
+                        <input class="form-control" @bind="_newName" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Email</label>
+                        <input class="form-control" @bind="_newEmail" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Phone</label>
+                        <input class="form-control" @bind="_newPhone" />
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button class="btn btn-success" @onclick="AddCustomer">Add</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <table class="table table-striped">
+        <thead><tr><th>Number</th><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
+        <tbody>
+            @foreach (var buyer in _buyers)
+            {
+                <tr>
+                    <td>@buyer.BuyerNumber</td>
+                    <td>@buyer.Name</td>
+                    <td>@buyer.ContactEmail</td>
+                    <td>@buyer.ContactPhone</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Broker> _brokers = new();
+    private List<AuctionSystem.Domain.Entities.Buyer> _buyers = new();
+    private int _selectedBrokerId;
+    private bool _showAdd;
+    private string _newNumber = "", _newName = "", _newEmail = "", _newPhone = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _brokers = await Db.Brokers.ToListAsync();
+    }
+
+    private async Task LoadBuyers()
+    {
+        if (_selectedBrokerId > 0)
+            _buyers = await Db.Buyers.Where(b => b.BrokerId == _selectedBrokerId).ToListAsync();
+    }
+
+    private async Task AddCustomer()
+    {
+        var buyer = new AuctionSystem.Domain.Entities.Buyer
+        {
+            BuyerNumber = _newNumber,
+            Name = _newName,
+            ContactEmail = _newEmail,
+            ContactPhone = _newPhone,
+            BrokerId = _selectedBrokerId
+        };
+        Db.Buyers.Add(buyer);
+        await Db.SaveChangesAsync();
+        _showAdd = false;
+        _newNumber = _newName = _newEmail = _newPhone = "";
+        await LoadBuyers();
+    }
+}

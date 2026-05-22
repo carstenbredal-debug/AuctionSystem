@@ -1,0 +1,88 @@
+@page "/buyer/purchases"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+@inject BidService BidSvc
+
+<PageTitle>Buyer - My Purchases</PageTitle>
+<h3>My Purchases</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Select Buyer</label>
+        <select class="form-select" @bind="_selectedBuyerId" @bind:after="LoadPurchases">
+            <option value="0">Select buyer...</option>
+            @foreach (var b in _buyers)
+            {
+                <option value="@b.Id">@b.Name (@b.BuyerNumber)</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_allocations.Any())
+{
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Total Purchases</h6>
+                    <h3>@_allocations.Count</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Total Value</h6>
+                    <h3>@_allocations.Sum(a => a.TotalPrice).ToString("N2")</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr><th>Lot</th><th>Auction</th><th>Broker</th><th>Qty</th><th>Price/Unit</th><th>Total</th><th>Status</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var a in _allocations)
+            {
+                <tr>
+                    <td>@a.Lot.Description</td>
+                    <td>@a.Lot.Auction.Title</td>
+                    <td>@a.Broker.CompanyName</td>
+                    <td>@a.Quantity</td>
+                    <td>@a.PricePerUnit.ToString("N2")</td>
+                    <td><strong>@a.TotalPrice.ToString("N2")</strong></td>
+                    <td><span class="badge bg-@(a.Status == AllocationStatus.Delivered ? "success" : "info")">@a.Status</span></td>
+                    <td>@a.AllocatedAt.ToString("yyyy-MM-dd")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (_selectedBuyerId > 0)
+{
+    <div class="alert alert-info">No purchases found for this buyer.</div>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Buyer> _buyers = new();
+    private List<AuctionSystem.Domain.Entities.LotAllocation> _allocations = new();
+    private int _selectedBuyerId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _buyers = await Db.Buyers.Include(b => b.Broker).ToListAsync();
+    }
+
+    private async Task LoadPurchases()
+    {
+        if (_selectedBuyerId > 0)
+            _allocations = await BidSvc.GetAllocationsByBuyerAsync(_selectedBuyerId);
+    }
+}
