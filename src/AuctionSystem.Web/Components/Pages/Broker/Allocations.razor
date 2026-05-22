@@ -1,0 +1,117 @@
+@page "/broker/allocations"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+@inject BidService BidSvc
+
+<PageTitle>Broker - Lot Allocation</PageTitle>
+<h3>Lot Allocation</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Select Broker</label>
+        <select class="form-select" @bind="_selectedBrokerId" @bind:after="LoadData">
+            <option value="0">Select broker...</option>
+            @foreach (var b in _brokers)
+            {
+                <option value="@b.Id">@b.CompanyName</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_wonLots.Any())
+{
+    <h5>Won Lots - Ready to Allocate</h5>
+    <table class="table table-striped">
+        <thead><tr><th>Lot</th><th>Description</th><th>Hammer Price</th><th>Allocate To</th><th>Qty</th><th>Price/Unit</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var bid in _wonLots)
+            {
+                <tr>
+                    <td>#@bid.Lot.LotNumber</td>
+                    <td>@bid.Lot.Description</td>
+                    <td>@bid.Amount.ToString("N2")</td>
+                    <td>
+                        <select class="form-select form-select-sm" @bind="_allocationBuyerIds[bid.LotId]">
+                            <option value="0">Select buyer...</option>
+                            @foreach (var buyer in _buyers)
+                            {
+                                <option value="@buyer.Id">@buyer.Name</option>
+                            }
+                        </select>
+                    </td>
+                    <td><input type="number" class="form-control form-control-sm" style="width:80px" @bind="_allocationQtys[bid.LotId]" /></td>
+                    <td><input type="number" class="form-control form-control-sm" style="width:120px" @bind="_allocationPrices[bid.LotId]" /></td>
+                    <td><button class="btn btn-sm btn-success" @onclick="() => Allocate(bid.LotId)">Allocate</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_allocations.Any())
+{
+    <h5 class="mt-4">Existing Allocations</h5>
+    <table class="table table-sm">
+        <thead><tr><th>Lot</th><th>Buyer</th><th>Qty</th><th>Price/Unit</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody>
+            @foreach (var a in _allocations)
+            {
+                <tr>
+                    <td>@a.Lot.Description</td>
+                    <td>@a.Buyer.Name</td>
+                    <td>@a.Quantity</td>
+                    <td>@a.PricePerUnit.ToString("N2")</td>
+                    <td>@a.TotalPrice.ToString("N2")</td>
+                    <td><span class="badge bg-success">@a.Status</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Broker> _brokers = new();
+    private List<AuctionSystem.Domain.Entities.Buyer> _buyers = new();
+    private List<AuctionSystem.Domain.Entities.Bid> _wonLots = new();
+    private List<AuctionSystem.Domain.Entities.LotAllocation> _allocations = new();
+    private Dictionary<int, int> _allocationBuyerIds = new();
+    private Dictionary<int, int> _allocationQtys = new();
+    private Dictionary<int, decimal> _allocationPrices = new();
+    private int _selectedBrokerId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _brokers = await Db.Brokers.ToListAsync();
+    }
+
+    private async Task LoadData()
+    {
+        if (_selectedBrokerId == 0) return;
+        _buyers = await Db.Buyers.Where(b => b.BrokerId == _selectedBrokerId).ToListAsync();
+        _wonLots = await Db.Bids
+            .Where(b => b.BrokerId == _selectedBrokerId && b.Status == BidStatus.Won)
+            .Include(b => b.Lot)
+            .ToListAsync();
+        _allocations = await BidSvc.GetAllocationsByBrokerAsync(_selectedBrokerId);
+
+        foreach (var bid in _wonLots)
+        {
+            _allocationBuyerIds.TryAdd(bid.LotId, 0);
+            _allocationQtys.TryAdd(bid.LotId, bid.Lot.Quantity);
+            _allocationPrices.TryAdd(bid.LotId, bid.Amount / bid.Lot.Quantity);
+        }
+    }
+
+    private async Task Allocate(int lotId)
+    {
+        if (!_allocationBuyerIds.ContainsKey(lotId) || _allocationBuyerIds[lotId] == 0) return;
+        await BidSvc.AllocateLotAsync(lotId, _selectedBrokerId, _allocationBuyerIds[lotId],
+            _allocationQtys[lotId], _allocationPrices[lotId]);
+        await LoadData();
+    }
+}

@@ -1,0 +1,117 @@
+@page "/seller/lots"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+@inject AuctionService AuctionSvc
+
+<PageTitle>Seller - My Lots</PageTitle>
+<h3>My Lots</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Select Seller</label>
+        <select class="form-select" @bind="_selectedSellerId" @bind:after="LoadLots">
+            <option value="0">Select seller...</option>
+            @foreach (var s in _sellers)
+            {
+                <option value="@s.Id">@s.Name (@s.SellerNumber)</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_lots.Any())
+{
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Total Lots</h6>
+                    <h3>@_lots.Count</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Sold</h6>
+                    <h3>@_lots.Count(l => l.Status == LotStatus.Sold)</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Total Revenue</h6>
+                    <h3>@_lots.Where(l => l.HammerPrice.HasValue).Sum(l => l.HammerPrice!.Value).ToString("N2")</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr><th>#</th><th>Description</th><th>Auction</th><th>Qty</th><th>Starting</th><th>Hammer</th><th>Status</th><th>Settlement</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var lot in _lots)
+            {
+                <tr>
+                    <td>@lot.LotNumber</td>
+                    <td>@lot.Description</td>
+                    <td>@lot.Auction.Title</td>
+                    <td>@lot.Quantity @lot.Unit</td>
+                    <td>@lot.StartingPrice.ToString("N2")</td>
+                    <td>@(lot.HammerPrice?.ToString("N2") ?? "-")</td>
+                    <td><span class="badge bg-@GetLotColor(lot.Status)">@lot.Status</span></td>
+                    <td>
+                        @if (lot.Settlement != null)
+                        {
+                            <span class="badge bg-@GetSettlementColor(lot.Settlement.Status)">@lot.Settlement.Status</span>
+                        }
+                        else if (lot.Status == LotStatus.Sold)
+                        {
+                            <span class="badge bg-warning">Pending</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (_selectedSellerId > 0)
+{
+    <div class="alert alert-info">No lots found for this seller.</div>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Seller> _sellers = new();
+    private List<AuctionSystem.Domain.Entities.Lot> _lots = new();
+    private int _selectedSellerId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sellers = await Db.Sellers.ToListAsync();
+    }
+
+    private async Task LoadLots()
+    {
+        if (_selectedSellerId > 0)
+            _lots = await AuctionSvc.GetLotsBySellerAsync(_selectedSellerId);
+    }
+
+    private string GetLotColor(LotStatus s) => s switch
+    {
+        LotStatus.Pending => "secondary", LotStatus.Active => "info",
+        LotStatus.Sold => "success", LotStatus.Unsold => "warning", _ => "secondary"
+    };
+
+    private string GetSettlementColor(SettlementStatus s) => s switch
+    {
+        SettlementStatus.Pending => "warning", SettlementStatus.Completed => "success",
+        _ => "info"
+    };
+}

@@ -1,0 +1,112 @@
+@page "/auctions"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@inject AuctionService AuctionSvc
+
+<PageTitle>Auctions</PageTitle>
+<h3>Auctions</h3>
+
+<button class="btn btn-primary mb-3" @onclick="() => _showCreate = !_showCreate">+ New Auction</button>
+
+@if (_showCreate)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5>Create Auction</h5>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Title</label>
+                    <input class="form-control" @bind="_newTitle" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Location</label>
+                    <input class="form-control" @bind="_newLocation" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Scheduled Date</label>
+                    <input type="date" class="form-control" @bind="_newDate" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-control" @bind="_newDescription"></textarea>
+                </div>
+                <div class="col-12">
+                    <button class="btn btn-success" @onclick="CreateAuction">Create</button>
+                    <button class="btn btn-secondary ms-2" @onclick="() => _showCreate = false">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_auctions != null)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Number</th><th>Title</th><th>Date</th><th>Location</th><th>Status</th><th>Lots</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var a in _auctions)
+            {
+                <tr>
+                    <td>@a.AuctionNumber</td>
+                    <td><a href="auctions/@a.Id">@a.Title</a></td>
+                    <td>@a.ScheduledDate.ToString("yyyy-MM-dd")</td>
+                    <td>@a.Location</td>
+                    <td><span class="badge bg-@GetStatusColor(a.Status)">@a.Status</span></td>
+                    <td>@a.Lots.Count</td>
+                    <td>
+                        @if (a.Status == AuctionStatus.Scheduled)
+                        {
+                            <button class="btn btn-sm btn-success" @onclick="() => StartAuction(a.Id)">Start</button>
+                        }
+                        @if (a.Status == AuctionStatus.InProgress)
+                        {
+                            <button class="btn btn-sm btn-warning" @onclick="() => CompleteAuction(a.Id)">Complete</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Auction>? _auctions;
+    private bool _showCreate;
+    private string _newTitle = "", _newLocation = "", _newDescription = "";
+    private DateTime _newDate = DateTime.Today.AddDays(7);
+
+    protected override async Task OnInitializedAsync() => await LoadAuctions();
+
+    private async Task LoadAuctions() => _auctions = await AuctionSvc.GetAllAuctionsAsync();
+
+    private async Task CreateAuction()
+    {
+        var auction = new AuctionSystem.Domain.Entities.Auction
+        {
+            Title = _newTitle,
+            Location = _newLocation,
+            Description = _newDescription,
+            ScheduledDate = DateTime.SpecifyKind(_newDate, DateTimeKind.Utc),
+            Status = AuctionStatus.Scheduled
+        };
+        await AuctionSvc.CreateAuctionAsync(auction);
+        _showCreate = false;
+        _newTitle = _newLocation = _newDescription = "";
+        await LoadAuctions();
+    }
+
+    private async Task StartAuction(int id) { await AuctionSvc.UpdateStatusAsync(id, AuctionStatus.InProgress); await LoadAuctions(); }
+    private async Task CompleteAuction(int id) { await AuctionSvc.UpdateStatusAsync(id, AuctionStatus.Completed); await LoadAuctions(); }
+
+    private string GetStatusColor(AuctionStatus s) => s switch
+    {
+        AuctionStatus.Draft => "secondary", AuctionStatus.Scheduled => "info",
+        AuctionStatus.InProgress => "success", AuctionStatus.Completed => "primary",
+        AuctionStatus.Cancelled => "danger", _ => "secondary"
+    };
+}

@@ -1,0 +1,97 @@
+@page "/seller/settlements"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+@inject SettlementService SettlementSvc
+
+<PageTitle>Seller - Settlements</PageTitle>
+<h3>Seller Settlements</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Select Seller</label>
+        <select class="form-select" @bind="_selectedSellerId" @bind:after="LoadSettlements">
+            <option value="0">Select seller...</option>
+            @foreach (var s in _sellers)
+            {
+                <option value="@s.Id">@s.Name (@s.SellerNumber)</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (_settlements.Any())
+{
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Total Gross</h6>
+                    <h3>@_settlements.Sum(s => s.GrossAmount).ToString("N2")</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Commission</h6>
+                    <h3>@_settlements.Sum(s => s.Commission).ToString("N2")</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light">
+                <div class="card-body text-center">
+                    <h6>Net Payout</h6>
+                    <h3>@_settlements.Sum(s => s.NetAmount).ToString("N2")</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr><th>Settlement #</th><th>Lot</th><th>Auction</th><th>Gross</th><th>Commission</th><th>Fees</th><th>Net</th><th>Status</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var s in _settlements)
+            {
+                <tr>
+                    <td>@s.SettlementNumber</td>
+                    <td>@s.Lot.Description</td>
+                    <td>@s.Lot.Auction.Title</td>
+                    <td>@s.GrossAmount.ToString("N2")</td>
+                    <td>@s.Commission.ToString("N2")</td>
+                    <td>@s.Fees.ToString("N2")</td>
+                    <td><strong>@s.NetAmount.ToString("N2")</strong></td>
+                    <td><span class="badge bg-@(s.Status == SettlementStatus.Completed ? "success" : "warning")">@s.Status</span></td>
+                    <td>@(s.SettledDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (_selectedSellerId > 0)
+{
+    <div class="alert alert-info">No settlements found for this seller.</div>
+}
+
+@code {
+    private List<AuctionSystem.Domain.Entities.Seller> _sellers = new();
+    private List<AuctionSystem.Domain.Entities.Settlement> _settlements = new();
+    private int _selectedSellerId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sellers = await Db.Sellers.ToListAsync();
+    }
+
+    private async Task LoadSettlements()
+    {
+        if (_selectedSellerId > 0)
+            _settlements = await SettlementSvc.GetSettlementsBySellerAsync(_selectedSellerId);
+    }
+}

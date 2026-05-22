@@ -1,0 +1,131 @@
+@page "/auctions/{Id:int}"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Services
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionService AuctionSvc
+@inject AuctionDbContext Db
+
+<PageTitle>Auction Details</PageTitle>
+
+@if (_auction != null)
+{
+    <h3>@_auction.Title</h3>
+    <p class="text-muted">@_auction.AuctionNumber | @_auction.ScheduledDate.ToString("yyyy-MM-dd") | @_auction.Location</p>
+    <span class="badge bg-@GetStatusColor(_auction.Status) mb-3">@_auction.Status</span>
+
+    <h4 class="mt-4">Lots</h4>
+    <button class="btn btn-sm btn-primary mb-2" @onclick="() => _showAddLot = !_showAddLot">+ Add Lot</button>
+
+    @if (_showAddLot)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <label class="form-label">Description</label>
+                        <input class="form-control" @bind="_lotDesc" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Category</label>
+                        <input class="form-control" @bind="_lotCategory" />
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label">Qty</label>
+                        <input type="number" class="form-control" @bind="_lotQty" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Starting Price</label>
+                        <input type="number" class="form-control" @bind="_lotStartPrice" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Seller</label>
+                        <select class="form-select" @bind="_lotSellerId">
+                            <option value="0">Select...</option>
+                            @foreach (var s in _sellers)
+                            {
+                                <option value="@s.Id">@s.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button class="btn btn-success" @onclick="AddLot">Add</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <table class="table table-striped">
+        <thead>
+            <tr><th>#</th><th>Description</th><th>Category</th><th>Qty</th><th>Starting</th><th>Hammer</th><th>Status</th><th>Seller</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var lot in _lots)
+            {
+                <tr>
+                    <td>@lot.LotNumber</td>
+                    <td>@lot.Description</td>
+                    <td>@lot.Category</td>
+                    <td>@lot.Quantity @lot.Unit</td>
+                    <td>@lot.StartingPrice.ToString("N2")</td>
+                    <td>@(lot.HammerPrice?.ToString("N2") ?? "-")</td>
+                    <td><span class="badge bg-@GetLotStatusColor(lot.Status)">@lot.Status</span></td>
+                    <td>@lot.Seller.Name</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Loading...</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private AuctionSystem.Domain.Entities.Auction? _auction;
+    private List<AuctionSystem.Domain.Entities.Lot> _lots = new();
+    private List<AuctionSystem.Domain.Entities.Seller> _sellers = new();
+    private bool _showAddLot;
+    private string _lotDesc = "", _lotCategory = "";
+    private int _lotQty = 1, _lotSellerId;
+    private decimal _lotStartPrice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _auction = await AuctionSvc.GetAuctionAsync(Id);
+        _lots = await AuctionSvc.GetLotsByAuctionAsync(Id);
+        _sellers = await Db.Sellers.ToListAsync();
+    }
+
+    private async Task AddLot()
+    {
+        if (_lotSellerId == 0) return;
+        await AuctionSvc.AddLotAsync(Id, new AuctionSystem.Domain.Entities.Lot
+        {
+            Description = _lotDesc,
+            Category = _lotCategory,
+            Quantity = _lotQty,
+            StartingPrice = _lotStartPrice,
+            SellerId = _lotSellerId
+        });
+        _showAddLot = false;
+        _lots = await AuctionSvc.GetLotsByAuctionAsync(Id);
+    }
+
+    private string GetStatusColor(AuctionStatus s) => s switch
+    {
+        AuctionStatus.Draft => "secondary", AuctionStatus.Scheduled => "info",
+        AuctionStatus.InProgress => "success", AuctionStatus.Completed => "primary",
+        _ => "secondary"
+    };
+
+    private string GetLotStatusColor(LotStatus s) => s switch
+    {
+        LotStatus.Pending => "secondary", LotStatus.Active => "info",
+        LotStatus.Sold => "success", LotStatus.Unsold => "warning",
+        _ => "secondary"
+    };
+}

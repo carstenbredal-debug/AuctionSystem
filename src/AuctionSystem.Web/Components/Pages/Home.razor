@@ -1,0 +1,134 @@
+@page "/"
+@rendermode InteractiveServer
+@using AuctionSystem.Domain.Data
+@using AuctionSystem.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@inject AuctionDbContext Db
+
+<PageTitle>Auction System - Dashboard</PageTitle>
+
+<h3>Dashboard</h3>
+
+@if (_loaded)
+{
+    <div class="row mt-4">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Auctions</h5>
+                    <h2>@_auctionCount</h2>
+                    <small>@_activeAuctions active</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Lots</h5>
+                    <h2>@_lotCount</h2>
+                    <small>@_soldLots sold</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Brokers</h5>
+                    <h2>@_brokerCount</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-warning mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Sellers</h5>
+                    <h2>@_sellerCount</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header"><strong>Upcoming Auctions</strong></div>
+                <div class="card-body">
+                    @if (_upcomingAuctions.Any())
+                    {
+                        <table class="table table-sm">
+                            <thead><tr><th>Auction</th><th>Date</th><th>Status</th><th>Lots</th></tr></thead>
+                            <tbody>
+                                @foreach (var a in _upcomingAuctions)
+                                {
+                                    <tr>
+                                        <td><a href="auctions/@a.Id">@a.Title</a></td>
+                                        <td>@a.ScheduledDate.ToString("yyyy-MM-dd")</td>
+                                        <td><span class="badge bg-@GetStatusColor(a.Status)">@a.Status</span></td>
+                                        <td>@a.Lots.Count</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <p class="text-muted">No upcoming auctions</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header"><strong>Recent Activity</strong></div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">@_bidCount total bids placed</li>
+                        <li class="list-group-item">@_allocationCount lot allocations made</li>
+                        <li class="list-group-item">@_invoiceCount invoices generated</li>
+                        <li class="list-group-item">@_settlementCount settlements processed</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <p>Loading...</p>
+}
+
+@code {
+    private bool _loaded;
+    private int _auctionCount, _activeAuctions, _lotCount, _soldLots;
+    private int _brokerCount, _sellerCount, _bidCount, _allocationCount;
+    private int _invoiceCount, _settlementCount;
+    private List<AuctionSystem.Domain.Entities.Auction> _upcomingAuctions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _auctionCount = await Db.Auctions.CountAsync();
+        _activeAuctions = await Db.Auctions.CountAsync(a => a.Status == AuctionStatus.InProgress);
+        _lotCount = await Db.Lots.CountAsync();
+        _soldLots = await Db.Lots.CountAsync(l => l.Status == LotStatus.Sold);
+        _brokerCount = await Db.Brokers.CountAsync();
+        _sellerCount = await Db.Sellers.CountAsync();
+        _bidCount = await Db.Bids.CountAsync();
+        _allocationCount = await Db.LotAllocations.CountAsync();
+        _invoiceCount = await Db.Invoices.CountAsync();
+        _settlementCount = await Db.Settlements.CountAsync();
+        _upcomingAuctions = await Db.Auctions.Include(a => a.Lots)
+            .Where(a => a.Status != AuctionStatus.Completed && a.Status != AuctionStatus.Cancelled)
+            .OrderBy(a => a.ScheduledDate).Take(5).ToListAsync();
+        _loaded = true;
+    }
+
+    private string GetStatusColor(AuctionStatus status) => status switch
+    {
+        AuctionStatus.Draft => "secondary",
+        AuctionStatus.Scheduled => "info",
+        AuctionStatus.InProgress => "success",
+        AuctionStatus.Completed => "primary",
+        AuctionStatus.Cancelled => "danger",
+        _ => "secondary"
+    };
+}

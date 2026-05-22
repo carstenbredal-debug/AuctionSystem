@@ -1,0 +1,79 @@
+@using AuctionSystem.Domain.Enums
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Auction System</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Dashboard
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3 mt-2">
+            <small class="text-muted ps-3">AUCTION MANAGEMENT</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="auctions">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Auctions
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3 mt-2">
+            <small class="text-muted ps-3">BROKER PORTAL</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="broker/bidding">
+                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Bidding
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="broker/allocations">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Lot Allocation
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="broker/customers">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Customers
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3 mt-2">
+            <small class="text-muted ps-3">BUYER PORTAL</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="buyer/purchases">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> My Purchases
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3 mt-2">
+            <small class="text-muted ps-3">SELLER PORTAL</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="seller/lots">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> My Lots
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="seller/settlements">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Settlements
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3 mt-2">
+            <small class="text-muted ps-3">PAYMENT & SETTLEMENT</small>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="settlements/invoices">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Invoices
+            </NavLink>
+        </div>
+    </nav>
+</div>
